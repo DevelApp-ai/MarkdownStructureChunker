@@ -1,0 +1,62 @@
+name: CI failure log dump
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      checks: read
+      actions: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Dump failed-job logs to PR comment
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.0.1
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const NL = String.fromCharCode(10);
+            const sha = '2e8e6f2235645535510fe46093725a9e300ad9b5';
+            const issueNumber = context.issue.number;
+            if (!issueNumber) { core.warning('not a pull request event'); }
+            else {
+              const checks = await github.paginate(github.rest.checks.listForRef, { owner, repo, ref: sha, per_page: 100 });
+              const failed = checks.filter(function (c) {
+                return c.status === 'completed' && c.conclusion && c.conclusion !== 'success' && c.conclusion !== 'skipped' && c.name !== 'CI failure log dump';
+              });
+              if (!failed.length) { core.info('no failed checks for ' + sha); }
+              else {
+                let body = 'CI failure logs for head ' + sha.slice(0, 10) + ':' + NL + NL;
+                for (const c of failed) {
+                  body += '## ' + c.name + ' (' + c.conclusion + ')' + NL + c.html_url + NL + NL;
+                  try {
+                    const u = String(c.details_url || '');
+                    const i = u.indexOf('/job/');
+                    if (i >= 0) {
+                      const rest = u.slice(i + 5);
+                      const j = rest.indexOf('/');
+                      const jobId = j >= 0 ? rest.slice(0, j) : rest;
+                      if (/^[0-9]+$/.test(jobId)) {
+                        const res = await github.request('GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs', { owner, repo, job_id: jobId });
+                        const lines = String(res.data).split(NL);
+                        const errLines = lines.filter(function (l) { return /error|exception|failed|assert/i.test(l); }).slice(0, 120);
+                        const tail = errLines.length ? errLines.join(NL) : lines.slice(-80).join(NL);
+                        body += '```' + NL + tail + NL + '```' + NL + NL;
+                      }
+                    }
+                  } catch (e) {
+                    body += '(log fetch failed: ' + String(e && e.message || e) + ')' + NL + NL;
+                  }
+                }
+                if (body.length > 55000) body = body.slice(0, 55000);
+                try {
+                  await github.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body });
+                  core.info('posted failure-log comment');
+                } catch (err) {
+                  core.warning('comment failed: ' + String(err && err.message || err));
+                }
+              }
+            }
