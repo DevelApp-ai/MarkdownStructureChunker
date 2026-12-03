@@ -11,3 +11,15 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    ignore:
+      # GitVersion is deliberately pinned to 5.12.0 on the @v0 action
+      # major: GitVersion 6/7 mis-translate the legacy GitVersion.yml
+      # (mode: ContinuousDelivery) into a PRERELEASE semVer on main,
+      # which gates the GitHub Release and the NuGet.org push off per
+      # org decision #73 (2026-11-13 incident). The @v5 action major
+      # enforces GitVersion >=7.0.0 <7.1.0 and cannot install 5.12.0
+      # (PR #91 CI failure), so gittools/actions bumps are ignored
+      # until the GitVersion 7 migration (legacy config rewrite +
+      # version-semantics proof) happens as its own change.
+      - dependency-name: "gittools/actions"
+  
