@@ -1,0 +1,14 @@
+# all_ok merge gate - phase 1 placeholder.
+# See DevelApp-Repo-Global #100 (decision) and #103 (tracking).
+# Phase 2 wires this job into each repo PR workflow(s) with needs: [all PR jobs];
+# this standalone file is then removed where CI exists (single workflow run per PR).
+name: all_ok
+on:
+  pull_request:
+jobs:
+  all_ok:
+    name: all_ok
+    runs-on: ubuntu-latest
+    steps:
+      - name: all_ok gate (placeholder)
+        run: echo "all_ok placeholder present; PR-job wiring pending (#103)"
